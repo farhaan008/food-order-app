@@ -1,5 +1,5 @@
 import router from '@/router'
-import _axios, { type AxiosInstance, AxiosHeaders, type InternalAxiosRequestConfig, type AxiosResponse, type Method, AxiosError } from 'axios'
+import _axios, { type AxiosInstance, AxiosHeaders, type AxiosRequestConfig, type InternalAxiosRequestConfig, type AxiosResponse, type Method, AxiosError } from 'axios'
 
 import { type PayloadData } from './http.types'
 
@@ -130,16 +130,16 @@ export class Axios {
    * @memberof Axios
   */
 
-  protected async request<T>( type: Method, url: string, isAuth: boolean, data?: PayloadData): Promise<T> {
+  protected async request<T>( type: Method, url: string, isAuth: boolean, data?: PayloadData, config?: AxiosRequestConfig): Promise<T> {
     this.setAuthHeader = isAuth;
     try {
       let response: AxiosResponse<T>;
       switch (type) {
         case 'get':
-          response = await this.instance.get<T>(url, data)
+          response = await this.instance.get<T>(url, config)
           break
         case 'post':
-          response = await this.instance.post<T>(url, data)
+          response = await this.instance.post<T>(url, data, config)
           break
         case 'put':
           response = await this.instance.put<T>(url, data)
@@ -162,4 +162,3 @@ export class Axios {
   }
 
 }
-

@@ -21,6 +21,11 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import('@/views/Checkout.vue'),
   },
   {
+    path: '/my-orders',
+    name: 'my-orders',
+    component: () => import('@/views/MyOrders.vue'),
+  },
+  {
     path: '/kitchen',
     name: 'kitchen',
     component: () => import('@/layouts/applayout.vue'),
@@ -38,6 +43,11 @@ const routes: Array<RouteRecordRaw> = [
     name: 'order-dashboard',
     component: () => import('@/views/OrderDashboard.vue'),
     // meta: { fullscreen: true, requiresAuth: false }
+  },
+  {
+    path: '/counter-dashboard',
+    name: 'counter-dashboard',
+    component: () => import('@/views/CounterDashboard.vue'),
   },
   {
     path: '/success',
@@ -142,5 +152,3 @@ export default router
 
 //   next();
 // });
-
-

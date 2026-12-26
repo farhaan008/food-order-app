@@ -1,6 +1,28 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db/database');
+const crypto = require("crypto");
+
+const dbRun = (query, params = []) => new Promise((resolve, reject) => {
+  db.run(query, params, function (err) {
+    if (err) return reject(err);
+    resolve({ lastID: this.lastID });
+  });
+});
+
+const dbGet = (query, params = []) => new Promise((resolve, reject) => {
+  db.get(query, params, (err, row) => {
+    if (err) return reject(err);
+    resolve(row);
+  });
+});
+
+const dbAll = (query, params = []) => new Promise((resolve, reject) => {
+  db.all(query, params, (err, rows) => {
+    if (err) return reject(err);
+    resolve(rows);
+  });
+});
 
 
 module.exports = function (io) {
@@ -61,37 +83,230 @@ module.exports = function (io) {
     });
     
   });
+
+  router.get('/customer-orders', async (req, res) => {
+    const customerToken = req.headers['x-customer-token'];
+    if (typeof customerToken !== 'string' || !customerToken || customerToken.length > 200) {
+      return res.status(400).json({
+        message: 'Customer token is required',
+        status: 'error',
+        statusCode: 400
+      });
+    }
+
+    try {
+      const tokenHash = crypto.createHash('sha256').update(customerToken).digest('hex');
+      const customerSession = await dbGet(
+        `SELECT id FROM customer_sessions
+         WHERE customer_token = ? AND status = 'active'`,
+        [tokenHash]
+      );
+
+      if (!customerSession) {
+        return res.json({
+          data: [],
+          message: 'No orders found',
+          status: 'success',
+          statusCode: 200
+        });
+      }
+
+      const rows = await dbAll(
+        `SELECT
+           u.id AS userId,
+           u.name,
+           json_group_array(
+             json_object(
+               'order_id', o.id,
+               'order_status', o.status,
+               'items', json(COALESCE((
+                 SELECT json_group_array(
+                   json_object(
+                     'id', oi.item_id,
+                     'item_name', COALESCE(oi.product_name, mi.name),
+                     'item_size', s.size,
+                     'quantity', oi.quantity,
+                     'item_price', COALESCE(oi.unit_price, mi.price)
+                   )
+                 )
+                 FROM order_items oi
+                 LEFT JOIN menu_items mi ON mi.id = oi.item_id
+                 LEFT JOIN item_sizes s ON s.id = oi.size_id
+                 WHERE oi.order_id = o.id
+               ), '[]'))
+             )
+           ) AS orders
+         FROM users u
+         INNER JOIN orders o ON o.user_id = u.id
+         WHERE o.customer_session_id = ?
+         GROUP BY u.id, u.name
+         ORDER BY MAX(o.created_at) DESC`,
+        [customerSession.id]
+      );
+
+      return res.json({
+        data: rows.map((row) => ({ ...row, orders: JSON.parse(row.orders) })),
+        message: 'Customer orders fetched successfully',
+        status: 'success',
+        statusCode: 200
+      });
+    } catch (err) {
+      console.error('Customer order fetch error:', err.message);
+      return res.status(500).json({
+        message: 'Failed to fetch customer orders',
+        status: 'error',
+        statusCode: 500
+      });
+    }
+  });
+
+  router.get('/counter-dashboard', async (_, res) => {
+    try {
+      const rows = await dbAll(
+        `SELECT
+           u.id AS userId,
+           u.name,
+           u.mobile,
+           json_group_array(
+             json_object(
+               'order_id', o.id,
+               'order_status', o.status,
+               'payment_status', o.payment_status,
+               'created_at', o.created_at,
+               'items', json(COALESCE((
+                 SELECT json_group_array(
+                   json_object(
+                     'id', oi.item_id,
+                     'item_name', COALESCE(oi.product_name, mi.name),
+                     'item_size', s.size,
+                     'quantity', oi.quantity,
+                     'item_price', COALESCE(oi.unit_price, mi.price)
+                   )
+                 )
+                 FROM order_items oi
+                 LEFT JOIN menu_items mi ON mi.id = oi.item_id
+                 LEFT JOIN item_sizes s ON s.id = oi.size_id
+                 WHERE oi.order_id = o.id
+               ), '[]'))
+             )
+           ) AS orders
+         FROM users u
+         INNER JOIN orders o ON o.user_id = u.id
+         GROUP BY u.id, u.name, u.mobile
+         ORDER BY MAX(o.created_at) DESC`
+      );
+
+      return res.json({
+        data: rows.map((row) => ({ ...row, orders: JSON.parse(row.orders) })),
+        message: 'Counter dashboard orders fetched successfully',
+        status: 'success',
+        statusCode: 200
+      });
+    } catch (err) {
+      console.error('Counter dashboard fetch error:', err.message);
+      return res.status(500).json({
+        message: 'Failed to fetch counter dashboard orders',
+        status: 'error',
+        statusCode: 500
+      });
+    }
+  });
   
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     let { name, mobile, items } = req.body;
+    const customerToken = req.headers['x-customer-token'];
+    if (typeof customerToken !== 'string' || !customerToken || customerToken.length > 200) {
+      return res.status(400).json({ message: 'Customer token is required', status: 'error', statusCode: 400 });
+    }
+
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error:'Invalid order data', message: 'Invalid order data', status: 'error', statusCode: 400 });
     }
   
-    if (!name) {
-      name = 'Guest_' + Math.floor(1000 + Math.random() * 9000);
-    }
-  
-    db.run(`INSERT INTO users (name, mobile) VALUES (?, ?)`, [name, mobile], function (err) {
-      if (err) return res.status(500).json({ error: err, message: 'Order insert error', status: 'error', statusCode: 500 });
-      const userId = this.lastID;
-      db.run(`INSERT INTO orders (user_id) VALUES (?)`, [userId], function (err) {
-        if (err) return res.status(500).json({
-          error:`${err.message}`, message: 'Order insert error', status: 'error', statusCode: 500
-        });
-  
-        const orderId = this.lastID;
-        const stmt = db.prepare(`INSERT INTO order_items (order_id, item_id, quantity, size_id) VALUES (?, ?, ?, ?)`);
-        items.forEach(item => {
-          const sizeId = item.sizeId || null;
-          stmt.run(orderId, item.id, item.quantity, sizeId);
-        });
-  
-        stmt.finalize(() => {
-          res.json({ data: { orderId }, message: 'Order created successfully', status: 'success', statusCode: 200 });
-        });
+    const tokenHash = crypto.createHash('sha256').update(customerToken).digest('hex');
+
+    try {
+      let customerSession = await dbGet(`SELECT id, user_id FROM customer_sessions WHERE customer_token = ?
+         AND status = 'active'`,
+        [tokenHash]
+      );
+
+      if (!customerSession) {
+        const sessionResult = await dbRun(`INSERT INTO customer_sessions
+           (customer_token, status) VALUES (?, 'active')`, [tokenHash]
+        );
+        customerSession = { id: sessionResult.lastID };
+      }
+
+      await dbRun(
+        `UPDATE customer_sessions SET last_activity = DATETIME('now', 'localtime') WHERE id = ?`,
+        [customerSession.id]
+      );
+
+      let userId;
+      if (!name) {
+        let existingGuest = customerSession.user_id
+          ? await dbGet(`SELECT id, name FROM users WHERE id = ?`, [customerSession.user_id])
+          : null;
+
+        if (!existingGuest) {
+          existingGuest = await dbGet(
+            `SELECT u.id, u.name FROM orders o
+             JOIN users u ON u.id = o.user_id
+             WHERE o.customer_session_id = ? ORDER BY o.id DESC LIMIT 1`,
+            [customerSession.id]
+          );
+        }
+
+        if (existingGuest) {
+          userId = existingGuest.id;
+          name = existingGuest.name;
+        } else {
+          name = 'Guest_' + Math.floor(1000 + Math.random() * 9000);
+        }
+      }
+
+      if (!userId) {
+        const userResult = await dbRun(
+          `INSERT INTO users (name, mobile) VALUES (?, ?)`,
+          [name, mobile]
+        );
+        userId = userResult.lastID;
+      }
+
+      await dbRun(
+        `UPDATE customer_sessions SET user_id = ? WHERE id = ?`,
+        [userId, customerSession.id]
+      );
+
+      const orderResult = await dbRun(
+        `INSERT INTO orders (user_id, customer_session_id) VALUES (?, ?)`,
+        [userId, customerSession.id]
+      );
+      const orderId = orderResult.lastID;
+
+      for (const item of items) {
+        await dbRun(
+          `INSERT INTO order_items (order_id, item_id, quantity, size_id, unit_price, product_name) VALUES (?, ?, ?, ?, ?, ?)`,
+          [orderId, item.id, item.quantity, item.sizeId || null, item.price || 0, item.name || null]
+        );
+      }
+
+      return res.json({
+        data: { orderId }, message: 'Order created successfully',
+        status: 'success', statusCode: 200
       });
-    });
+
+    } catch (err) {
+      console.error('Order creation error:', err.message);
+      return res.status(500).json({
+        error: { code: err.code, message: err.message },
+        message: 'Order insert error',
+        status: 'error', statusCode: 500
+      });
+    }
+
+
   });
 
   router.put('/:orderId', (req, res) => {
@@ -178,6 +393,74 @@ module.exports = function (io) {
       });
     });
   });
+  
+return router;
+};
+
+
+// SELECT
+//     u.id AS userId,
+// 	u.name,
+//     json_group_array(
+//         json_object(
+//             'order_id', o.id,
+//             'order_status', o.status,
+//             'items', (
+//                 SELECT json_group_array(
+//                     json_object(
+//                         'id', oi.item_id,
+//                         'item_name', COALESCE(oi.product_name, mi.name),
+//                         'item_size', s.size,
+//                         'quantity', oi.quantity,
+//                         'item_price', COALESCE(oi.unit_price, mi.price)
+//                     )
+//                 )
+//                 FROM order_items oi
+//                 LEFT JOIN menu_items mi ON mi.id = oi.item_id
+//                 LEFT JOIN item_sizes s ON s.id = oi.size_id
+//                 WHERE oi.order_id = o.id
+//             )
+//         )
+//     ) AS orders
+// FROM users u
+// INNER JOIN orders o ON o.user_id = u.id
+// WHERE o.customer_session_id = 2
+// GROUP BY u.id;
+
+
+
+
+  
+// Your order history calculation should then use the following SQL query to calculate the total amount for each order:
+// SELECT
+//     o.id AS order_id,
+//     o.status,
+//     o.payment_status,
+//     o.created_at,
+//     SUM(oi.quantity * oi.unit_price) AS total_amount
+// FROM orders o
+// LEFT JOIN order_items oi ON oi.order_id = o.id
+// WHERE o.customer_session_id = ?
+// GROUP BY o.id
+// ORDER BY o.created_at DESC;
+
+
+// Retrieve all orders for a specific customer session
+//   SELECT
+//     o.id AS order_id,
+//     o.status,
+//     o.payment_status,
+//     o.created_at,
+//     SUM(oi.quantity * mi.price) AS total_amount
+// FROM orders o
+// LEFT JOIN order_items oi
+//     ON oi.order_id = o.id
+// LEFT JOIN menu_items mi
+//     ON mi.id = oi.item_id
+// WHERE o.customer_session_id = ?
+// GROUP BY o.id
+// ORDER BY o.created_at DESC;
+
 
   // router.put('/:orderId/item/:itemId/status', (req, res) => {
   //   const { orderId, itemId } = req.params;
@@ -201,8 +484,6 @@ module.exports = function (io) {
   //   });
   // });
 
-  return router;
-};
 
 
 
@@ -219,4 +500,3 @@ module.exports = function (io) {
 //     res.json({ message: 'Payment confirmed' });
 //   });
 // });
-

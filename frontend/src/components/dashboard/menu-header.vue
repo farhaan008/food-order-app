@@ -9,9 +9,9 @@
       </div>
     </div>
 
-    <div v-if="cartItems.length" class="col-start-2 row-start-1 md:col-start-3 text-right">
+    <div class="col-start-2 row-start-1 md:col-start-3 text-right">
       <div class="flex flex-inline items-center justify-end gap-4">
-        <div class="flex items-center justify-end">
+        <div v-if="cartItems.length" class="flex items-center justify-end">
           <button
             @click="show = !show"
             class="flex items-center gap-2 px-4 py-2.5 text-black bg-gray-10 hover:bg-gray-50 focus:outline-none font-medium rounded-full border border-gray-300 cursor-pointer shadow-lg"
@@ -34,7 +34,7 @@
             </span>
           </button>
         </div>
-        <div class="flex items-center justify-end">
+        <div v-if="cartItems.length" class="flex items-center justify-end">
           <router-link to="/checkout" custom v-slot="{ navigate }">
             <button
               @click="navigate"
@@ -43,6 +43,13 @@
             </button>
           </router-link>
         </div>
+        <router-link
+          v-if="hasCustomerToken"
+          to="/my-orders"
+          class="flex items-center gap-2 rounded-full border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-800 shadow-lg hover:bg-gray-50"
+        >
+          My Orders
+        </router-link>
       </div>
     </div>
 
@@ -80,6 +87,7 @@ export default defineComponent({
     const cartItems = computed(() => store.app.getCartItems)
     const cartCount = computed(() => store.app.cartCount)
     const cartTotal = computed(() => store.app.cartTotal)
+    const hasCustomerToken = ref(Boolean(localStorage.getItem('customer_token')))
 
     const showModal = () => {
       Obj.show = true
@@ -124,6 +132,7 @@ export default defineComponent({
       cartItems,
       cartCount,
       cartTotal,
+      hasCustomerToken,
       onSearch
     }
   }

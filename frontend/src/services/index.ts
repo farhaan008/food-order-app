@@ -1,5 +1,5 @@
 import { Axios } from '@/plugins/http-common'
-import type { Menu, Order, KitchenStatus, UpdateOrder, ApiResponse, createOrderResponse, OrderDashboard, KitchenDashboard } from '@/types/fos'
+import type { Menu, Order, KitchenStatus, UpdateOrder, ApiResponse, createOrderResponse, OrderDashboard, KitchenDashboard, CustomerOrderHistory, CounterDashboardCustomer } from '@/types/fos'
 import { type PayloadData } from '../plugins/http.types'
 
 
@@ -8,12 +8,39 @@ class Core extends Axios {
   getMenu = (): Promise<Menu> => this.request('get', 'api/menu', true);
 
   createOrder = (params:Order): Promise<ApiResponse<createOrderResponse>> => {
-    return this.request('post', 'api/order', true, params as unknown as PayloadData);
+    let token = localStorage.getItem('customer_token')
+    if (!token) {
+      token = crypto.randomUUID()
+      localStorage.setItem('customer_token', token)
+    }
+
+    return this.request('post', 'api/order', true, params as unknown as PayloadData, {
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Customer-Token': token,
+      },
+    })
   }
 
   updateOrder = (orderId: number, params:UpdateOrder): Promise<unknown> => {
     return this.request('put', `api/order/${orderId}`, true, params as unknown as PayloadData);
   }
+
+  getMyOrders = (): Promise<ApiResponse<CustomerOrderHistory[]>> => {
+    const token = localStorage.getItem('customer_token')
+    if (!token) {
+      return Promise.reject(new Error('Customer token is not available'))
+    }
+
+    return this.request('get', 'api/order/customer-orders', true, undefined, {
+      headers: {
+        'X-Customer-Token': token,
+      },
+    })
+  }
+
+  getCounterDashboard = (): Promise<ApiResponse<CounterDashboardCustomer[]>> =>
+    this.request('get', 'api/order/counter-dashboard', true)
 
   getCustomerOrders = (): Promise<OrderDashboard> => this.request('get', 'api/order', true);
 

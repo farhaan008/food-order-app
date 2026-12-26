@@ -85,6 +85,43 @@ export interface createOrderResponse {
   orderId: number;
 }
 
+export interface CustomerOrderHistoryItem {
+  id: number;
+  item_name: string;
+  item_size: string | null;
+  quantity: number;
+  item_price: number;
+}
+
+export interface CustomerOrderHistoryOrder {
+  order_id: number;
+  order_status: string;
+  items: CustomerOrderHistoryItem[];
+}
+
+export interface CustomerOrderHistory {
+  userId: number;
+  name: string;
+  orders: CustomerOrderHistoryOrder[];
+}
+
+export type CounterOrderItem = CustomerOrderHistoryItem
+
+export interface CounterOrder {
+  order_id: number;
+  order_status: string;
+  payment_status: string;
+  created_at: string;
+  items: CounterOrderItem[];
+}
+
+export interface CounterDashboardCustomer {
+  userId: number;
+  name: string;
+  mobile: string | null;
+  orders: CounterOrder[];
+}
+
 export interface OrderDashboard {
   order_id: number;
   customer_name: string;
@@ -124,6 +161,3 @@ export interface KitchenDashboardItem {
 //   };
 //   statusCode: number;
 // }
-
-
-
