@@ -1,6 +1,6 @@
 const CUSTOMER_TOKEN_KEY = 'customer_token'
 const CUSTOMER_TOKEN_EXPIRY_KEY = 'customer_token_expires_at'
-const CUSTOMER_TOKEN_TTL = 5 * 60 * 1000
+const CUSTOMER_TOKEN_TTL = 60 * 60 * 1000
 export const CUSTOMER_TOKEN_CHANGED_EVENT = 'customer-token-changed'
 
 let expiryTimer: ReturnType<typeof setTimeout> | undefined

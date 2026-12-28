@@ -31,8 +31,11 @@
           <div class="w-full md:w-[65%] rounded-lg border border-gray-200 bg-white p-4">
             <div class="flex items-center justify-between border-b border-gray-200 pb-3">
               <h2 class="font-semibold">Order #{{ order.order_id }}</h2>
-              <span class="rounded-full bg-gray-100 px-3 py-1 text-sm capitalize text-gray-700">
-                {{ order.order_status }}
+              <span
+                class="rounded-full px-3 py-1 text-sm capitalize font-bold"
+                :class="getOrderStatusClass(order.order_status)"
+              >
+                {{ getOrderStatusLabel(order.order_status) }}
               </span>
             </div>
 
@@ -89,6 +92,7 @@
 import { defineComponent, onMounted, onUnmounted, ref } from 'vue'
 import { COREAPI } from '@/services'
 import type { CustomerOrderHistory, CustomerOrderHistoryOrder } from '@/types/fos'
+import { getOrderStatusClass, getOrderStatusLabel } from '@/utils/common/order-status'
 import { io } from 'socket.io-client'
 
 interface OrderStatusUpdate {
@@ -160,6 +164,8 @@ export default defineComponent({
       getOrderTotal,
       getCustomerTotal,
       formatPrice,
+      getOrderStatusClass,
+      getOrderStatusLabel,
     }
   },
 })

@@ -2,9 +2,29 @@
     <div class="w-full">
       <div v-if="kitchenOrders && kitchenOrders.length" class="grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <template v-if="filteredOrders && filteredOrders.length">
-          <div v-for="item in filteredOrders" :key="item.order_id" class="flex justify-center items-center border border-gray-300 rounded-md p-3">
+          <div
+            v-for="item in filteredOrders"
+            :key="item.order_id"
+            class="flex justify-center items-center rounded-lg border bg-white p-3"
+            :class="getKitchenOrderBorderClass(item.items)"
+          >
             <div class="flex justify-between w-full flex-col gap-4 h-full">
-              <h3 class="text-lg text-black-700 font-semibold">Order: {{ item.order_id }}</h3>
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="flex items-center gap-3 text-lg font-semibold text-gray-950">
+                  <span
+                    aria-hidden="true"
+                    class="h-3 w-3 rounded-full"
+                    :class="getKitchenStatusDotClass(item.items)"
+                  />
+                  Order: {{ item.order_id }}
+                </h3>
+                <span
+                  class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm"
+                  :class="getOrderStatusClass(getKitchenOrderVisualStatus(item.items))"
+                >
+                  {{ getKitchenStatusLabel(item.items) }}
+                </span>
+              </div>
               <ul class="list-none border-t border-b border-gray-300 p-3">
                 <li v-for="i in item.items" :key="i.id" class="w-full border-gray-200 dark:border-gray-600">
                   <div class="flex items-center space-x-4">
@@ -21,17 +41,17 @@
                   </div>
                 </li>
               </ul>
-              <div class="flex justify-between space-x-6">
-                <button class="bg-red-300 hover:bg-red-400 text-black text-sm font-medium py-2 px-4 rounded-md border border-gray-600 focus:outline-none"
+              <div class="flex justify-between gap-6">
+                <button class="rounded-full bg-red-200 px-6 py-2 text-base text-red-700 transition-colors hover:bg-red-300 focus:outline-none focus:ring-2 focus:ring-red-400 disabled:cursor-not-allowed disabled:opacity-50"
                   :disabled="checkOrderItemStatus(item.items) !== 'queued'"
-                  :class="checkOrderItemStatus(item.items) !== 'queued'? 'cursor-not-allowed':''"
                   @click="cancelOrder(item.order_id)">
                   Cancel
                 </button>
-                <button class="bg-green-700 hover:bg-green-800 text-white text-sm font-medium py-2 px-6 rounded-md border border-gray-900 focus:outline-none"
+                <button class="rounded-full px-6 py-2 text-base text-white transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  :class="getActionButtonClass(item.items)"
                   @click="updateOrderItemAndOrderStatus(`${item.order_id}`, item.items)"
                   :disabled="isActionButtonDisabled(item.items)"
-                  :class="{'opacity-80 cursor-not-allowed': isActionButtonDisabled(item.items) }">
+                >
                   {{ getBtnStatusText(item.items) }}
                 </button>
               </div>
@@ -54,6 +74,7 @@ import type { OrderItem, ApiResponse } from '@/types/fos';
 import { useKitchenOrdersFilter } from '@/composables/useKitchenOrdersFilter';
 import { useOrderSearch } from '@/composables/useOrderSearch'
 import { showToast } from '@/utils/common/common-functions'
+import { getOrderStatusClass } from '@/utils/common/order-status'
 import { COREAPI } from '@/services';
 import { io } from 'socket.io-client'
 const socket = io(import.meta.env.VITE_API_URL)
@@ -152,6 +173,21 @@ export default defineComponent({
       }
     }
 
+    const getActionButtonClass = (items: OrderItem[]): string => {
+      switch (checkOrderItemStatus(items)) {
+        case 'queued':
+          return 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500'
+        case 'preparing':
+          return 'bg-amber-600 hover:bg-amber-700 focus:ring-amber-500'
+        case 'ready':
+          return 'bg-green-600 hover:bg-green-700 focus:ring-green-500'
+        case 'served':
+          return 'bg-slate-500 hover:bg-slate-600 focus:ring-slate-400'
+        default:
+          return 'bg-gray-600 hover:bg-gray-700 focus:ring-gray-500'
+      }
+    }
+
     const isActionButtonDisabled = (items: OrderItem[]): boolean => {
       const status = checkOrderItemStatus(items);
       if(status === 'served'){
@@ -167,10 +203,45 @@ export default defineComponent({
       return items.every((e)=> e._isReady === true )
     }
 
+    const getKitchenOrderVisualStatus = (items: OrderItem[]): string => {
+      const status = checkOrderItemStatus(items)
+      return status === 'queued' ? 'confirmed' : status
+    }
+
+    const getKitchenStatusLabel = (items: OrderItem[]): string => {
+      const status = checkOrderItemStatus(items)
+      if (status === 'queued') return 'New'
+      return status.charAt(0).toUpperCase() + status.slice(1)
+    }
+
+    const getKitchenStatusDotClass = (items: OrderItem[]): string =>
+      getOrderStatusClass(getKitchenOrderVisualStatus(items), 'dashboard')
+
+    const getKitchenOrderBorderClass = (items: OrderItem[]): string => {
+      switch (checkOrderItemStatus(items)) {
+        case 'queued':
+          return 'border-blue-500'
+        case 'preparing':
+          return 'border-amber-500'
+        case 'ready':
+          return 'border-green-600'
+        case 'served':
+          return 'border-slate-500'
+        default:
+          return 'border-gray-300'
+      }
+    }
+
     return {
       kitchenOrders,
       filteredOrders,
+      getOrderStatusClass,
+      getKitchenOrderVisualStatus,
+      getKitchenStatusLabel,
+      getKitchenStatusDotClass,
+      getKitchenOrderBorderClass,
       getBtnStatusText,
+      getActionButtonClass,
       isAllItemChecked,
       checkOrderItemStatus,
       isActionButtonDisabled,
@@ -180,68 +251,3 @@ export default defineComponent({
   }
 })
 </script>
-
-<!-- const updateOrderItemKitchenStatus = (orderId:any, orderItem:OrderItem) => {
-  console.log(orderId, orderItem);
-  if(orderItem.kitchen_status === 'preparing'){
-    let params = { kitchen_status: 'ready' } as KitchenStatus
-    COREAPI.updateOrderItemKitchenStatus(orderId, orderItem.id, params).then((response:ApiResponse) => {
-      console.log(response);
-      if(response && response.statusCode){
-        console.log(response.message)
-      }
-    }).catch((e) => { console.log(e) } );
-    store.app.getKitchenOrders();
-  }
-} -->
-
-<!-- function getOrderStatus(itemStatuses) {
-  if (itemStatuses.every(s => s === 'ready' || s === 'served')) return 'completed';
-  if (itemStatuses.every(s => s === 'queued')) return 'queued';
-  if (itemStatuses.some(s => s === 'preparing')) return 'preparing';
-  return 'in_progress';
-} -->
-
-<!-- <button
-  v-for="item in order.items"
-  :key="item.id"
-  @click="toggleStatus(order.orderId, item.id, item.status)"
-  :class="[
-    'px-4 py-2 rounded',
-    item.status === 'Ready' ? 'bg-green-500 text-white' : 'bg-yellow-500 text-black'
-  ]"
->
-  {{ item.name }}: {{ item.status }}
-</button> -->
-<!-- const toggleStatus = async (orderId, itemId, currentStatus) => {
-  const newStatus = currentStatus === 'Preparing' ? 'Ready' : 'Preparing'
-  await fetch(`http://localhost:3000/orders/${orderId}/items/${itemId}/status`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: newStatus })
-  })
-} -->
-
-
-
-<!-- SELECT
-    o.id AS order_id,
-    o.created_at,
-    oi.id AS order_item_id,
-    oi.quantity,
-    oi.kitchen_status,
-    m.name AS item_name,
-    u.name AS customer_name
-FROM
-    orders o
-JOIN
-    order_items oi ON o.id = oi.order_id
-JOIN
-    menu_items m ON oi.item_id = m.id
-JOIN
-    users u ON o.user_id = u.id
-WHERE
-    o.status IN ('confirmed', 'in_progress')
-    AND oi.kitchen_status IN ('queued', 'preparing', 'ready')
-ORDER BY
-    o.created_at ASC, oi.kitchen_status ASC; -->
