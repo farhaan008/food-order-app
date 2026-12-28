@@ -61,9 +61,10 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, toRefs, watch, reactive, computed } from 'vue'
+import { defineComponent, ref, toRefs, watch, reactive, computed, onMounted, onUnmounted } from 'vue'
 import ViewCart from '@/components/modal/view-cart.vue'
 import { store } from '@/stores'
+import { CUSTOMER_TOKEN_CHANGED_EVENT, getCustomerToken } from '@/utils/global/customer-token'
 
 export default defineComponent({
   name: 'MenuHeader',
@@ -87,7 +88,17 @@ export default defineComponent({
     const cartItems = computed(() => store.app.getCartItems)
     const cartCount = computed(() => store.app.cartCount)
     const cartTotal = computed(() => store.app.cartTotal)
-    const hasCustomerToken = ref(Boolean(localStorage.getItem('customer_token')))
+    const hasCustomerToken = ref(Boolean(getCustomerToken()))
+    const updateCustomerTokenState = () => {
+      hasCustomerToken.value = Boolean(getCustomerToken())
+    }
+
+    onMounted(() => {
+      window.addEventListener(CUSTOMER_TOKEN_CHANGED_EVENT, updateCustomerTokenState)
+    })
+    onUnmounted(() => {
+      window.removeEventListener(CUSTOMER_TOKEN_CHANGED_EVENT, updateCustomerTokenState)
+    })
 
     const showModal = () => {
       Obj.show = true

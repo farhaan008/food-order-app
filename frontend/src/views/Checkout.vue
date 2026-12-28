@@ -46,10 +46,11 @@ import CartItem from '@/components/dashboard/cart-item.vue'
 import BillDetail from '@/components/dashboard/bill-detail.vue'
 import UserDetail from '@/components/modal/user-detail.vue'
 import { store } from '@/stores'
+import { getCustomerToken } from '@/utils/global/customer-token'
 
 export default defineComponent({
   components: { CartItem, BillDetail, UserDetail, NotifyVue },
-  name: 'Checkout',
+  name: 'CheckoutView',
   setup() {
     const Obj = reactive({
       show: false,
@@ -58,7 +59,8 @@ export default defineComponent({
 
     onMounted(()=>{
       Obj.user = store.app.user;
-      if(!Obj.user.name){
+      const token = getCustomerToken()
+      if(!Obj.user.name && !token){
         Obj.show = true;
       }
     })
