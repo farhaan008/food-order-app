@@ -24,7 +24,8 @@
               <div class="flex justify-between space-x-6">
                 <button class="bg-red-300 hover:bg-red-400 text-black text-sm font-medium py-2 px-4 rounded-md border border-gray-600 focus:outline-none"
                   :disabled="checkOrderItemStatus(item.items) !== 'queued'"
-                  :class="checkOrderItemStatus(item.items) !== 'queued'? 'cursor-not-allowed':''">
+                  :class="checkOrderItemStatus(item.items) !== 'queued'? 'cursor-not-allowed':''"
+                  @click="cancelOrder(item.order_id)">
                   Cancel
                 </button>
                 <button class="bg-green-700 hover:bg-green-800 text-white text-sm font-medium py-2 px-6 rounded-md border border-gray-900 focus:outline-none"
@@ -97,9 +98,10 @@ export default defineComponent({
       if(kitchen_status === 'ready'){
         params.kitchen_status = 'served';
       }
-      COREAPI.updateOrderItemAndOrderStatus(orderId, params).then((response:ApiResponse) => {
-        if(response && response.statusCode === 200){
-          showToast(response.message, true )
+      COREAPI.updateOrderItemAndOrderStatus(orderId, params).then((response) => {
+        const apiResponse = response as ApiResponse;
+        if(apiResponse && apiResponse.statusCode === 200){
+          showToast(apiResponse.message, true )
         }
         store.app.getKitchenOrders();
       }).catch((e) => {
@@ -107,6 +109,17 @@ export default defineComponent({
         console.log(e.error)
       });
 
+    }
+
+    const cancelOrder = (orderId: number) => {
+      COREAPI.cancelOrder(orderId).then((response:ApiResponse) => {
+        if(response && response.statusCode === 200){
+          showToast(response.message, true)
+          store.app.getKitchenOrders()
+        }
+      }).catch((e) => {
+        showToast(e.message, false)
+      })
     }
 
 
@@ -161,7 +174,8 @@ export default defineComponent({
       isAllItemChecked,
       checkOrderItemStatus,
       isActionButtonDisabled,
-      updateOrderItemAndOrderStatus
+      updateOrderItemAndOrderStatus,
+      cancelOrder
     }
   }
 })

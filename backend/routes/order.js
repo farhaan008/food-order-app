@@ -338,6 +338,69 @@ module.exports = function (io) {
       });
   });
 
+  router.put('/:orderId/cancel', (req, res) => {
+    const { orderId } = req.params;
+    const query = `
+      UPDATE orders
+      SET status = 'cancelled'
+      WHERE id = ?
+        AND status = 'confirmed'
+        AND EXISTS (
+          SELECT 1 FROM order_items WHERE order_id = orders.id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM order_items
+          WHERE order_id = orders.id AND kitchen_status <> 'queued'
+        )
+    `;
+
+    db.run(query, [orderId], function (err) {
+      if (err) {
+        console.error('Error cancelling order:', err.message);
+        return res.status(500).json({
+          status: 'error',
+          message: 'Database update failed',
+          statusCode: 500
+        });
+      }
+
+      if (this.changes === 0) {
+        return db.get('SELECT id FROM orders WHERE id = ?', [orderId], (lookupErr, order) => {
+          if (lookupErr) {
+            console.error('Error checking order for cancellation:', lookupErr.message);
+            return res.status(500).json({
+              status: 'error',
+              message: 'Database lookup failed',
+              statusCode: 500
+            });
+          }
+
+          if (!order) {
+            return res.status(404).json({
+              status: 'error',
+              message: 'Order not found',
+              statusCode: 404
+            });
+          }
+
+          return res.status(409).json({
+            status: 'error',
+            message: 'Only queued orders can be cancelled',
+            statusCode: 409
+          });
+        });
+      }
+
+      if (io && io.emit) { io.emit('order_update', { orderId, status: 'cancelled' }); }
+      return res.json({
+        data: { orderId, status: 'cancelled' },
+        message: `Order ${orderId} cancelled successfully.`,
+        status: 'success',
+        statusCode: 200
+      });
+    });
+  });
+
   router.put('/:orderId/item/status', (req, res) => {
     const { orderId } = req.params;
     const { kitchen_status } = req.body;
