@@ -11,6 +11,9 @@ export default defineConfig({
     host: '0.0.0.0',   // Allow access via local IP
     port: 5173,         // Or any port you prefer
   },
+  build: {
+    cssMinify: "esbuild"
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
