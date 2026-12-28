@@ -1,7 +1,7 @@
 import type { Notify } from '@/types/elements/notify'
 import type { State } from './state'
 import { COREAPI } from '@/services'
-import type { Menu, MenuItem, User, ApiResponse, OrderItem, KitchenDashboard } from '@/types/fos'
+import type { Menu, MenuItem, User, KitchenDashboard } from '@/types/fos'
 
 export const actions = {
   setLoading(this: State, isLoading: boolean): void {
@@ -77,30 +77,30 @@ export const actions = {
     localStorage.setItem('user', JSON.stringify(user))
   },
 
-  async fetchMenuItems(this: State): Promise<any> {
+  async fetchMenuItems(this: State): Promise<void> {
     await COREAPI.getMenu().then((response) => {
-      if(response.statusCode === 200 && response.data){
-        this.menuItems = response.data || []
+      if (response.statusCode === 200 && response.data) {
+        this.menuItems = response.data
       }
     }).catch((error) => {
       console.error('Error fetching menu:', error)
     })
   },
 
-  async getCustomerOrders(this: State): Promise<any> {
+  async getCustomerOrders(this: State): Promise<void> {
     await COREAPI.getCustomerOrders().then((response) => {
-      if(response.statusCode === 200 && response.data){
-        this.customerOrderItems = response.data || []
+      if (response.statusCode === 200 && response.data) {
+        this.customerOrderItems = response.data
       }
     }).catch((error) => {
       console.error('Error fetching menu:', error)
     })
   },
 
-  async getKitchenOrders(this: State): Promise<any> {
+  async getKitchenOrders(this: State): Promise<void> {
     await COREAPI.getKitchenOrders().then((response) => {
-      if(response.statusCode === 200 && response.data){
-        response.data.forEach( (fe:KitchenDashboard) => {
+      if (response.statusCode === 200 && response.data) {
+        response.data.forEach((fe: KitchenDashboard) => {
           fe.items.forEach((fei) => {
             fei._isReady = fei.kitchen_status === 'ready' || fei.kitchen_status === 'served';
           })

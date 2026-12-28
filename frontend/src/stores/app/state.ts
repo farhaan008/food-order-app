@@ -1,5 +1,5 @@
 import type { Notify } from '@/types/elements/notify'
-import type { User, Menu, CartItem } from '@/types/fos'
+import type { User, Menu, CartItem, OrderDashboard, KitchenDashboard } from '@/types/fos'
 
 export const state = () => ({
   apiLoading: false as boolean,
@@ -7,8 +7,8 @@ export const state = () => ({
   user: JSON.parse(localStorage.getItem('user') || '{}') as User,
   cart: JSON.parse(localStorage.getItem('cart') || '[]') as CartItem[],
   menuItems: {} as Menu,
-  customerOrderItems: [] as any,
-  kitchenOrderItems: [] as any,
+  customerOrderItems: [] as OrderDashboard[],
+  kitchenOrderItems: [] as KitchenDashboard[],
   searchVal: '' as string,
   scrollTargetCategory: null as string|number|null,
   kitchenFilterVal: null as string | null,
