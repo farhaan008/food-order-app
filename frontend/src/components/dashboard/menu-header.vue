@@ -44,11 +44,21 @@
           </router-link>
         </div>
         <router-link
-          v-if="hasCustomerToken"
           to="/my-orders"
           class="flex items-center gap-2 rounded-full border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-800 shadow-lg hover:bg-gray-50"
+          :aria-label="`My Orders. Current order stage: ${currentOrderStageLabel}`"
         >
           My Orders
+          <span class="flex items-center gap-1.5" :title="currentOrderStageLabel">
+            <span
+              aria-hidden="true"
+              class="h-2.5 w-2.5 rounded-full"
+              :class="currentOrderStageDotClass"
+            />
+            <span class="hidden text-xs font-semibold sm:inline" :class="currentOrderStageTextClass">
+              {{ currentOrderStageLabel }}
+            </span>
+          </span>
         </router-link>
       </div>
     </div>
@@ -65,6 +75,20 @@ import { defineComponent, ref, toRefs, watch, reactive, computed, onMounted, onU
 import ViewCart from '@/components/modal/view-cart.vue'
 import { store } from '@/stores'
 import { CUSTOMER_TOKEN_CHANGED_EVENT, getCustomerToken } from '@/utils/global/customer-token'
+import { COREAPI } from '@/services'
+import type { CustomerOrderHistoryOrder } from '@/types/fos'
+import { getOrderStatusClass } from '@/utils/common/order-status'
+import { io } from 'socket.io-client'
+
+type KitchenStage = 'new' | 'preparing' | 'ready' | 'served'
+
+interface OrderStatusUpdate {
+  orderId?: string | number
+  order_id?: string | number
+  status?: string
+  order_status?: string
+  kitchen_status?: string
+}
 
 export default defineComponent({
   name: 'MenuHeader',
@@ -88,16 +112,104 @@ export default defineComponent({
     const cartItems = computed(() => store.app.getCartItems)
     const cartCount = computed(() => store.app.cartCount)
     const cartTotal = computed(() => store.app.cartTotal)
-    const hasCustomerToken = ref(Boolean(getCustomerToken()))
+    const socket = io(import.meta.env.VITE_API_URL)
+    const currentOrderId = ref<number | null>(null)
+    const currentKitchenStage = ref<KitchenStage | null>(null)
+
+    const getKitchenStage = (status: string): KitchenStage | null => {
+      switch (status.toLowerCase()) {
+        case 'confirmed':
+        case 'queued':
+          return 'new'
+        case 'preparing':
+        case 'in_progress':
+          return 'preparing'
+        case 'ready':
+          return 'ready'
+        case 'served':
+          return 'served'
+        default:
+          return null
+      }
+    }
+
+    const currentOrderStageLabel = computed(() => {
+      switch (currentKitchenStage.value) {
+        case 'new':
+          return 'New'
+        case 'preparing':
+          return 'Preparing'
+        case 'ready':
+          return 'Ready'
+        case 'served':
+          return 'Served'
+        default:
+          return 'No active order'
+      }
+    })
+
+    const currentOrderStageDotClass = computed(() =>
+      currentKitchenStage.value
+        ? getOrderStatusClass(currentKitchenStage.value === 'new' ? 'confirmed' : currentKitchenStage.value, 'dashboard')
+        : 'bg-gray-300'
+    )
+
+    const currentOrderStageTextClass = computed(() => {
+      switch (currentKitchenStage.value) {
+        case 'new':
+          return 'text-blue-600'
+        case 'preparing':
+          return 'text-amber-600'
+        case 'ready':
+          return 'text-green-600'
+        case 'served':
+          return 'text-slate-500'
+        default:
+          return 'text-gray-400'
+      }
+    })
+
+    const fetchCurrentOrderStage = async () => {
+      if (!getCustomerToken()) {
+        currentOrderId.value = null
+        currentKitchenStage.value = null
+        return
+      }
+
+      try {
+        const response = await COREAPI.getMyOrders()
+        const orders = response.data.flatMap((customer) => customer.orders)
+        const latestOrder = orders.reduce<CustomerOrderHistoryOrder | null>(
+          (latest, order) => !latest || order.order_id > latest.order_id ? order : latest,
+          null,
+        )
+        currentOrderId.value = latestOrder?.order_id ?? null
+        currentKitchenStage.value = latestOrder ? getKitchenStage(latestOrder.order_status) : null
+      } catch (error) {
+        console.error('Failed to fetch current order stage:', error)
+      }
+    }
+
     const updateCustomerTokenState = () => {
-      hasCustomerToken.value = Boolean(getCustomerToken())
+      void fetchCurrentOrderStage()
+    }
+
+    const handleOrderUpdate = (update: OrderStatusUpdate) => {
+      const orderId = update.order_id ?? update.orderId
+      const status = update.kitchen_status ?? update.order_status ?? update.status
+      if (orderId === undefined || !status || Number(orderId) !== currentOrderId.value) return
+      currentKitchenStage.value = getKitchenStage(status)
     }
 
     onMounted(() => {
       window.addEventListener(CUSTOMER_TOKEN_CHANGED_EVENT, updateCustomerTokenState)
+      socket.on('order_update', handleOrderUpdate)
+      void fetchCurrentOrderStage()
     })
     onUnmounted(() => {
       window.removeEventListener(CUSTOMER_TOKEN_CHANGED_EVENT, updateCustomerTokenState)
+      socket.off('order_update', handleOrderUpdate)
+      socket.disconnect()
     })
 
     const showModal = () => {
@@ -143,7 +255,9 @@ export default defineComponent({
       cartItems,
       cartCount,
       cartTotal,
-      hasCustomerToken,
+      currentOrderStageLabel,
+      currentOrderStageDotClass,
+      currentOrderStageTextClass,
       onSearch
     }
   }
