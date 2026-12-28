@@ -4,7 +4,6 @@ backend/db/*.sqlite
 
 # Frontend
 frontend/node_modules/
-dist/
 build/
 
 # General

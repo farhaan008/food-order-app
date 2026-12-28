@@ -1,0 +1,1 @@
+import{d as e,a as s,o}from"./index-C5X_MScR.js";import{_ as c}from"./_plugin-vue_export-helper-DlAUqK2U.js";const n=e({components:{},name:"Success",setup(){return{}}});function t(r,a,p,u,m,_){return o(),s("h1",null,"This is success page")}const d=c(n,[["render",t]]);export{d as default};
