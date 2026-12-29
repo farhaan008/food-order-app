@@ -119,6 +119,7 @@ module.exports = function (io) {
              json_object(
                'order_id', o.id,
                'order_status', o.status,
+                'payment_status', o.payment_status,
                'items', json(COALESCE((
                  SELECT json_group_array(
                    json_object(

@@ -31,12 +31,20 @@
           <div class="w-full md:w-[65%] rounded-lg border border-gray-200 bg-white p-4">
             <div class="flex items-center justify-between border-b border-gray-200 pb-3">
               <h2 class="font-semibold">Order #{{ order.order_id }}</h2>
-              <span
-                class="rounded-full px-3 py-1 text-sm capitalize font-bold"
-                :class="getOrderStatusClass(order.order_status)"
-              >
-                {{ getOrderStatusLabel(order.order_status) }}
-              </span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span
+                  class="rounded-full px-3 py-1 text-sm capitalize font-bold"
+                  :class="getOrderStatusClass(order.order_status)"
+                >
+                  {{ getOrderStatusLabel(order.order_status) }}
+                </span>
+                <span
+                  class="rounded-full px-3 py-1 text-sm font-bold"
+                  :class="order.payment_status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'"
+                >
+                  {{ order.payment_status === 'paid' ? 'Paid' : 'Payment Pending' }}
+                </span>
+              </div>
             </div>
 
             <div v-if="order.items.length" class="divide-y divide-gray-200">
@@ -100,6 +108,7 @@ interface OrderStatusUpdate {
   order_id?: string | number
   status?: string
   order_status?: string
+  payment_status?: string
 }
 
 export default defineComponent({
@@ -135,12 +144,14 @@ export default defineComponent({
     const handleOrderUpdate = (update: OrderStatusUpdate) => {
       const orderId = update.order_id ?? update.orderId
       const status = update.order_status ?? update.status
-      if (orderId === undefined || !status) return
+      const paymentStatus = update.payment_status
+      if (orderId === undefined || (!status && !paymentStatus)) return
 
       for (const customer of customers.value) {
         const order = customer.orders.find((entry) => Number(entry.order_id) === Number(orderId))
         if (order) {
-          order.order_status = status
+          if (status) order.order_status = status
+          if (paymentStatus) order.payment_status = paymentStatus
           break
         }
       }

@@ -39,7 +39,7 @@
             <button
               @click="navigate"
               type="button" class="flex items-center gap-3 text-white bg-gray-800 hover:bg-gray-900 focus:outline-none font-medium rounded-full text-sm px-4 py-2.5 dark:bg-gray-800 dark:hover:bg-gray-700 dark:focus:ring-gray-700 dark:border-gray-700 cursor-pointer shadow-lg">
-              Checkout
+              Place Order
             </button>
           </router-link>
         </div>

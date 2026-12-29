@@ -14,7 +14,7 @@
   </div>
   <div v-if="cartTotal" class="fixed bottom-0 left-0 w-full sm:static sm:w-auto bg-white border-t border-gray-200 p-4 space-y-2">
     <button @click="createOrder()" class="bg-gray-800 hover:bg-gray-900 text-white text-sm font-medium py-3 px-4 rounded-full focus:outline-none cursor-pointer w-full uppercase">
-      Create Order
+      Place Order
     </button>
     <!-- <button @click="makePayment()" class="bg-gray-800 hover:bg-gray-900 text-white text-sm font-medium py-3 px-4 rounded-full focus:outline-none cursor-pointer w-full uppercase">
       Make Payment
