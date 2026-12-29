@@ -18,7 +18,7 @@ router.get('/', (req, res) => {
     JOIN menu_items mi ON oi.item_id = mi.id
     LEFT JOIN item_sizes isz ON oi.size_id = isz.id
     WHERE o.status IN ('confirmed', 'preparing', 'ready', 'served')
-    AND datetime(o.created_at) >= datetime('now', '-3 hours')
+    AND datetime(o.created_at) >= datetime('now', 'localtime', '-3 hours')
     ORDER BY datetime(o.created_at) DESC, o.id, oi.id;
   `;
 
