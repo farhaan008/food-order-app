@@ -91,7 +91,7 @@ export default defineComponent({
     }
 
     const updateOrder = (orderId: number) => {
-      const params = { status: 'confirmed', payment_status: 'paid' } as UpdateOrder
+      const params = { status: 'confirmed', payment_status: 'pending' } as UpdateOrder
       COREAPI.updateOrder(orderId, params).then(() => {
         // const typedResponse = response as ApiResponse<unknown>;
         // if(typedResponse && typedResponse.statusCode === 200){}
