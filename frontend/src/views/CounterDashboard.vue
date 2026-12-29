@@ -116,6 +116,11 @@ export default defineComponent({
       try {
         const response = await COREAPI.getCounterDashboard()
         customers.value = response.data
+          .map((customer) => ({
+            ...customer,
+            orders: customer.orders.filter((order) => order.order_status !== 'cancelled'),
+          }))
+          .filter((customer) => customer.orders.length > 0)
         error.value = ''
       } catch (requestError) {
         console.error('Failed to fetch counter dashboard orders:', requestError)
