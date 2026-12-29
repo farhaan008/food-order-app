@@ -44,7 +44,7 @@ module.exports = function (io) {
       JOIN menu_items mi ON oi.item_id = mi.id
       LEFT JOIN item_sizes isz ON oi.size_id = isz.id
       LEFT JOIN users u ON o.user_id = u.id
-      WHERE o.status IN ('confirmed', 'preparing', 'ready', 'served') 
+      WHERE o.status IN ('confirmed', 'preparing', 'ready') 
       ORDER BY o.created_at DESC, o.id, oi.id;
     `;
     db.all(query, (err, rows) => {
@@ -140,7 +140,7 @@ module.exports = function (io) {
          INNER JOIN orders o ON o.user_id = u.id
          WHERE o.customer_session_id = ?
          GROUP BY u.id, u.name
-         ORDER BY MAX(o.created_at) DESC`,
+         ORDER BY MAX(o.created_at) ASC`,
         [customerSession.id]
       );
 
@@ -192,8 +192,9 @@ module.exports = function (io) {
            ) AS orders
          FROM users u
          INNER JOIN orders o ON o.user_id = u.id
+         WHERE o.status = 'served'
          GROUP BY u.id, u.name, u.mobile
-         ORDER BY MAX(o.created_at) DESC`
+         ORDER BY MAX(o.created_at) ASC`
       );
 
       return res.json({
@@ -262,7 +263,7 @@ module.exports = function (io) {
           userId = existingGuest.id;
           name = existingGuest.name;
         } else {
-          name = 'Guest_' + Math.floor(1000 + Math.random() * 9000);
+          name = 'ORD_' + Math.floor(1000 + Math.random() * 9000);
         }
       }
 
