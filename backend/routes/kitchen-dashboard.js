@@ -19,7 +19,7 @@ router.get('/', (req, res) => {
     LEFT JOIN item_sizes isz ON oi.size_id = isz.id
     WHERE o.status IN ('confirmed', 'preparing', 'ready', 'served')
     AND datetime(o.created_at) >= datetime('now', 'localtime', '-3 hours')
-    ORDER BY datetime(o.created_at) DESC, o.id, oi.id;
+    ORDER BY datetime(o.created_at) ASC, o.id, oi.id;
   `;
 
   db.all(query, [], (err, rows) => {
@@ -49,7 +49,7 @@ router.get('/', (req, res) => {
     });
 
     const result = Object.values(ordersMap).sort(
-      (a, b) => new Date(b.created_at) - new Date(a.created_at)
+      (a, b) => new Date(a.created_at) - new Date(b.created_at)
     );
     res.json({ data: result, message:'Data fetched successfully', status: 'success', statusCode: 200 });
 
