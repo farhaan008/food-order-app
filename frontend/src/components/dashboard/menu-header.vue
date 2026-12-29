@@ -44,6 +44,7 @@
           </router-link>
         </div>
         <router-link
+          v-if="hasCustomerToken"
           to="/my-orders"
           class="flex items-center gap-2 rounded-full border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-800 shadow-lg hover:bg-gray-50"
           :aria-label="`My Orders. Current order stage: ${currentOrderStageLabel}`"
@@ -113,6 +114,7 @@ export default defineComponent({
     const cartCount = computed(() => store.app.cartCount)
     const cartTotal = computed(() => store.app.cartTotal)
     const socket = io(import.meta.env.VITE_API_URL)
+    const hasCustomerToken = ref(Boolean(getCustomerToken()))
     const currentOrderId = ref<number | null>(null)
     const currentKitchenStage = ref<KitchenStage | null>(null)
 
@@ -191,6 +193,7 @@ export default defineComponent({
     }
 
     const updateCustomerTokenState = () => {
+      hasCustomerToken.value = Boolean(getCustomerToken())
       void fetchCurrentOrderStage()
     }
 
@@ -204,7 +207,7 @@ export default defineComponent({
     onMounted(() => {
       window.addEventListener(CUSTOMER_TOKEN_CHANGED_EVENT, updateCustomerTokenState)
       socket.on('order_update', handleOrderUpdate)
-      void fetchCurrentOrderStage()
+      updateCustomerTokenState()
     })
     onUnmounted(() => {
       window.removeEventListener(CUSTOMER_TOKEN_CHANGED_EVENT, updateCustomerTokenState)
@@ -255,6 +258,7 @@ export default defineComponent({
       cartItems,
       cartCount,
       cartTotal,
+      hasCustomerToken,
       currentOrderStageLabel,
       currentOrderStageDotClass,
       currentOrderStageTextClass,
