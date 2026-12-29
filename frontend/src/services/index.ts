@@ -63,6 +63,9 @@ class Core extends Axios {
   getCounterDashboard = (): Promise<ApiResponse<CounterDashboardCustomer[]>> =>
     this.request('get', 'api/order/counter-dashboard', true)
 
+  markOrderPaymentAsPaid = (orderId: number): Promise<ApiResponse> =>
+    this.request('put', `api/order/${orderId}/payment`, true)
+
   getCustomerOrders = (): Promise<ApiResponse<OrderDashboard[]>> => this.request('get', 'api/order', true);
 
   getKitchenOrders = (): Promise<ApiResponse<KitchenDashboard[]>> => this.request('get', 'api/kitchen-dashboard', true);

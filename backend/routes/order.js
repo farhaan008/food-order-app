@@ -192,7 +192,7 @@ module.exports = function (io) {
            ) AS orders
          FROM users u
          INNER JOIN orders o ON o.user_id = u.id
-         WHERE o.status = 'served'
+         WHERE o.status IN ('confirmed', 'preparing', 'ready', 'served') AND o.payment_status = 'pending'
          GROUP BY u.id, u.name, u.mobile
          ORDER BY MAX(o.created_at) ASC`
       );
@@ -337,6 +337,38 @@ module.exports = function (io) {
           statusCode: 200
         });
       });
+  });
+
+  router.put('/:orderId/payment', (req, res) => {
+    const { orderId } = req.params;
+    const query = `UPDATE orders SET payment_status = 'paid' WHERE id = ?`;
+
+    db.run(query, [orderId], function (err) {
+      if (err) {
+        console.error('Error marking order payment as paid:', err.message);
+        return res.status(500).json({
+          status: 'error',
+          message: 'Database update failed',
+          statusCode: 500
+        });
+      }
+
+      if (this.changes === 0) {
+        return res.status(404).json({
+          status: 'error',
+          message: 'Order not found',
+          statusCode: 404
+        });
+      }
+
+      if (io && io.emit) { io.emit('order_update', { orderId, payment_status: 'paid' }); }
+      return res.json({
+        data: { orderId, payment_status: 'paid' },
+        message: `Order ${orderId} payment marked as paid.`,
+        status: 'success',
+        statusCode: 200
+      });
+    });
   });
 
   router.put('/:orderId/cancel', (req, res) => {

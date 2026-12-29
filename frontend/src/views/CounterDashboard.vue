@@ -9,6 +9,7 @@
         </div>
       </header>
 
+      <p v-if="paymentError" class="text-center text-red-300" role="alert">{{ paymentError }}</p>
       <p v-if="loading" class="py-12 text-center text-gray-300">Loading orders...</p>
       <p v-else-if="error" class="py-12 text-center text-red-300" role="alert">{{ error }}</p>
       <p v-else-if="!customers.length" class="py-12 text-center text-gray-300">There are no orders.</p>
@@ -32,15 +33,44 @@
           <div class="flex flex-col divide-y divide-gray-700">
             <section v-for="order in customer.orders" :key="order.order_id" class="p-4 sm:p-5">
               <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h3 class="font-semibold text-white">Order #{{ order.order_id }}</h3>
-                <div class="flex flex-wrap items-center gap-2 text-sm">
-                  <span class="rounded-full bg-gray-700 px-3 py-1 capitalize text-gray-100">
+                <div>
+                  <h3 class="font-semibold text-white">Order #{{ order.order_id }}</h3>
+                  <time class="mt-1 block text-xs text-gray-400">{{ formatDate(order.created_at) }}</time>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span class="inline-flex items-center gap-2 rounded-full border border-emerald-500/50 bg-emerald-900/70 px-4 py-2 capitalize text-emerald-200">
+                    <svg aria-hidden="true" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="9" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16 9" />
+                    </svg>
                     {{ order.order_status }}
                   </span>
-                  <span class="rounded-full bg-gray-700 px-3 py-1 capitalize text-gray-300">
-                    {{ order.payment_status }}
+                  <span
+                    class="inline-flex items-center gap-2 rounded-full border px-4 py-2"
+                    :class="order.payment_status === 'paid'
+                      ? 'border-emerald-500/50 bg-emerald-900/70 text-emerald-200'
+                      : 'border-amber-500/60 bg-amber-900/70 text-amber-200'"
+                  >
+                    <svg aria-hidden="true" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                      <rect x="3" y="5" width="18" height="14" rx="2" />
+                      <path stroke-linecap="round" d="M3 10h18" />
+                      <circle cx="16.5" cy="15" r="1" />
+                    </svg>
+                    {{ order.payment_status === 'paid' ? 'Paid' : 'Pending Payment' }}
                   </span>
-                  <time class="text-gray-400">{{ formatDate(order.created_at) }}</time>
+                  <span v-if="order.payment_status !== 'paid'" aria-hidden="true" class="mx-1 hidden h-8 w-px bg-gray-600 sm:block" />
+                  <button
+                    v-if="order.payment_status !== 'paid'"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-full border border-blue-500/60 bg-blue-500 px-6 py-2 font-semibold text-white shadow-sm transition-colors hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+                    :disabled="updatingPaymentOrderId !== null"
+                    @click="markOrderPaymentAsPaid(order)"
+                  >
+                    <svg aria-hidden="true" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6" />
+                    </svg>
+                    {{ updatingPaymentOrderId === order.order_id ? 'Updating...' : 'Mark as Paid' }}
+                  </button>
                 </div>
               </div>
 
@@ -111,6 +141,8 @@ export default defineComponent({
     const customers = ref<CounterDashboardCustomer[]>([])
     const loading = ref(true)
     const error = ref('')
+    const paymentError = ref('')
+    const updatingPaymentOrderId = ref<number | null>(null)
 
     const fetchOrders = async () => {
       try {
@@ -127,6 +159,26 @@ export default defineComponent({
         error.value = 'Unable to load orders. Please try again.'
       } finally {
         loading.value = false
+      }
+    }
+
+    const markOrderPaymentAsPaid = async (order: CounterOrder) => {
+      if (updatingPaymentOrderId.value !== null || order.payment_status === 'paid') return
+
+      updatingPaymentOrderId.value = order.order_id
+      paymentError.value = ''
+
+      try {
+        const response = await COREAPI.markOrderPaymentAsPaid(order.order_id)
+        if (response.statusCode !== 200) {
+          throw new Error(response.message || 'Unable to mark payment as paid.')
+        }
+        order.payment_status = 'paid'
+      } catch (requestError) {
+        console.error('Failed to mark order payment as paid:', requestError)
+        paymentError.value = 'Unable to mark payment as paid. Please try again.'
+      } finally {
+        updatingPaymentOrderId.value = null
       }
     }
 
@@ -155,6 +207,9 @@ export default defineComponent({
       customers,
       loading,
       error,
+      paymentError,
+      updatingPaymentOrderId,
+      markOrderPaymentAsPaid,
       getOrderTotal,
       getCustomerTotal,
       formatPrice,
