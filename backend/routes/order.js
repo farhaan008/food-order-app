@@ -44,7 +44,7 @@ module.exports = function (io) {
       JOIN menu_items mi ON oi.item_id = mi.id
       LEFT JOIN item_sizes isz ON oi.size_id = isz.id
       LEFT JOIN users u ON o.user_id = u.id
-      WHERE o.status IN ('confirmed', 'preparing', 'ready')
+      WHERE o.status IN ('confirmed', 'preparing', 'ready', 'served') 
       ORDER BY o.created_at DESC, o.id, oi.id;
     `;
     db.all(query, (err, rows) => {
@@ -523,43 +523,3 @@ return router;
 // WHERE o.customer_session_id = ?
 // GROUP BY o.id
 // ORDER BY o.created_at DESC;
-
-
-  // router.put('/:orderId/item/:itemId/status', (req, res) => {
-  //   const { orderId, itemId } = req.params;
-  //   const { kitchen_status } = req.body;
-  //   if (!['queued', 'preparing', 'ready', 'served'].includes(kitchen_status)) {
-  //     return res.status(400).json({ error: 'Invalid kitchen_status value' });
-  //   }
-  //   const query = `UPDATE order_items SET kitchen_status = ? WHERE order_id = ? AND id = ?`;
-  //   db.run(query, [kitchen_status, orderId, itemId], function (err) {
-  //     if (err) {
-  //       console.error('DB error:', err);
-  //       return res.status(500).json({ error: 'Failed to update kitchen_status' });
-  //     }
-  //     if (this.changes === 0) {
-  //       return res.status(404).json({ error: 'Order item not found' });
-  //     }
-  //     const data = { order_id: orderId, item_id: itemId, kitchen_status };
-  //     io.emit('order_update', data);
-  //     return res.json({ status: 'success', message: 'Kitchen status updated', data, statusCode: 200 });
-
-  //   });
-  // });
-
-
-
-
-
-// router.post('/:orderId', (req, res) => {
-//   console.log(req.params, req.body);
-//   res.json({ status: 'success', data: 'test', statusCode: 200 });
-// });
-
-// router.post('/:orderId/confirm', (req, res) => {
-//   const { orderId } = req.params;
-//   db.run(`UPDATE orders SET status = 'paid' WHERE id = ?`, [orderId], function (err) {
-//     if (err) return res.status(500).json({ error: 'Payment confirmation failed' });
-//     res.json({ message: 'Payment confirmed' });
-//   });
-// });
